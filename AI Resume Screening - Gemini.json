@@ -1,0 +1,238 @@
+{
+  "name": "AI Resume Screening - Gemini",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const input = $json.body ?? $json;\nconst resumeText = String(input.resumeText ?? '').trim();\nconst jobDescription = String(input.jobDescription ?? '').trim();\nif (!resumeText) throw new Error('resumeText is required. Send extracted resume text.');\nif (!jobDescription) throw new Error('jobDescription is required.');\nreturn [{ json: { candidateName: String(input.candidateName ?? 'Candidate'), candidateEmail: String(input.candidateEmail ?? ''), resumeText, jobDescription } }];"
+      },
+      "id": "31847e1e-7b4c-43a4-bdea-2e51b27d3ae2",
+      "name": "Validate Resume and Job",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-goog-api-key",
+              "value": "            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ contents: [{ parts: [{ text: 'You are an objective resume screening assistant. Evaluate only job-related qualifications. Do not infer protected traits or make a final hiring decision. Return valid JSON only with keys: match_score (0-100), recommendation (Shortlist / Review / Not a match), relevant_skills (array), missing_skills (array), experience_summary (string), strengths (array), concerns (array), interview_questions (array), explanation (string). If information is missing, say so rather than guessing.\\n\\nJOB DESCRIPTION:\\n' + $json.jobDescription + '\\n\\nRESUME TEXT:\\n' + $json.resumeText }] }] }) }}",
+        "options": {}
+      },
+      "id": "32f2f8e0-1393-4d00-b845-81d5e006684f",
+      "name": "Screen Resume with Gemini",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        496,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $json;\nconst text = response.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\\n') || '';\nif (!text) throw new Error('Gemini returned no screening text. Check API key, model availability, and request settings.');\nconst cleaned = text.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '').trim();\nlet screening;\ntry { screening = JSON.parse(cleaned); }\ncatch (e) { screening = { raw_screening_result: text, note: 'Response was not valid JSON; review raw result.' }; }\nconst original = $('Validate Resume and Job').item.json;\nreturn [{ json: { candidateName: original.candidateName, candidateEmail: original.candidateEmail, screening } }];"
+      },
+      "id": "21c9bf60-45fa-4f5c-bcb4-04b73e2c573a",
+      "name": "Format Screening Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        -16
+      ]
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        -16
+      ],
+      "id": "69efff3c-98a4-427a-8c36-3d96e389d638",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "564cac2b-c9cd-49a1-a9c7-97a929ee8c5d",
+              "name": "candidateName",
+              "value": "Aditya ",
+              "type": "string"
+            },
+            {
+              "id": "abf7b59c-3e73-4b70-9082-fd7ad1759222",
+              "name": "candidateEmail",
+              "value": "adityarokade2004@gmail.com",
+              "type": "string"
+            },
+            {
+              "id": "2a2f431a-9e69-4677-8b48-7f8a1c4b6f4c",
+              "name": "resumeText",
+              "value": "I have knowledge of AI, n8n, Automation, Web Development and Prompt Engineering.",
+              "type": "string"
+            },
+            {
+              "id": "96edff9a-311d-4a84-b274-a2e018309979",
+              "name": "jobDescription",
+              "value": "We are looking for an AI Automation Developer with knowledge of n8n, AI tools and workflow automation.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        64,
+        -16
+      ],
+      "id": "90d42127-a0f7-42ad-ab94-ba9cfa818c01",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "operation": "rtf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        976,
+        -16
+      ],
+      "id": "7165aee1-847f-44e4-ba76-0e41c2e7eb4a",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "fileId": {
+          "__rl": true,
+          "value": "1-LhJTrTqVSqhXBkUsNuLrT1x05lUFbQi",
+          "mode": "list",
+          "cachedResultName": "Hindi Medium",
+          "cachedResultUrl": "https://drive.google.com/file/d/1-LhJTrTqVSqhXBkUsNuLrT1x05lUFbQi/view?usp=drivesdk"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1200,
+        -16
+      ],
+      "id": "d3389af8-2363-48a4-b696-2525c1712b3c",
+      "name": "Resume Report",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "gv320NUxkKiQIloc",
+          "name": "Google Drive account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Validate Resume and Job": {
+      "main": [
+        [
+          {
+            "node": "Screen Resume with Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Screen Resume with Gemini": {
+      "main": [
+        [
+          {
+            "node": "Format Screening Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Screening Result": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Validate Resume and Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Resume Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "2e41e23e-411c-4e6b-86d7-e66d9b2bcb6f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "90036cc8f7ed14d7779096f019ecc0949ab09ed17b3987c78c8a5a91d3c018d5"
+  },
+  "nodeGroups": [],
+  "id": "JamQE0kTF3qSFXcR",
+  "tags": []
+}
